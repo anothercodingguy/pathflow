@@ -30,7 +30,7 @@ if __name__ == "__main__":
         environment="production"
     )
     def sample_agent_runner(query: str):
-        with pf.span(name="Groq Llama 3.3 Completion", type="LLMCall") as s:
+        with pf.span(name="Groq GPT-OSS Completion", type="LLMCall") as s:
             s.set_input({"query": query})
             s.set_tokens(input_tokens=1200, output_tokens=300)
             s.set_cost(0.0025)

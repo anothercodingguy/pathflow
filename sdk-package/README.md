@@ -82,13 +82,13 @@ def research_agent(topic: str):
         span.set_output({"docs_found": len(results)})
 
     # 2. LLM Completion Span
-    with pf.span(name="Groq Llama 3.3 LLM", type="LLMCall") as span:
+    with pf.span(name="Groq GPT-OSS LLM", type="LLMCall") as span:
         span.set_input({"prompt": topic})
-        span.set_model("llama-3.3-70b-versatile")
+        span.set_model("openai/gpt-oss-120b")
         
         # Attach exact tokens and cost if available
         span.set_tokens(input_tokens=1400, output_tokens=350)
-        span.set_cost(0.0028)
+        span.set_cost(0.0007)
         
         response = "Synthesized analysis..."
         span.set_output({"response": response})

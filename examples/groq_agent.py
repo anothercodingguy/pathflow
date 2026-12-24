@@ -23,6 +23,15 @@ except ImportError:
 
 from pathflow import PathFlow
 
+MODEL = "openai/gpt-oss-120b"
+
+# Groq's price for this model, in USD per 1M tokens (https://console.groq.com/docs/models)
+INPUT_PRICE = 0.33
+OUTPUT_PRICE = 0.71
+
+def groq_cost(input_tokens: int, output_tokens: int) -> float:
+    return (input_tokens * INPUT_PRICE + output_tokens * OUTPUT_PRICE) / 1_000_000
+
 # Initialize PathFlow client (reads PATHFLOW_API_KEY and PATHFLOW_ENDPOINT from env)
 pf = PathFlow()
 
@@ -59,7 +68,7 @@ tools = [
     name="Groq Math & Reasoning Agent",
     project="agent-examples",
     environment="production",
-    model_family="Llama 3.3 70B Versatile"
+    model_family="GPT-OSS 120B"
 )
 def run_agent(user_query: str):
     groq_key = os.getenv("GROQ_API_KEY")
@@ -67,10 +76,10 @@ def run_agent(user_query: str):
         print("GROQ_API_KEY is not set or Groq library is not installed. Running simulated agent execution...", flush=True)
         # Simulation fallback for testing without Groq key
         with pf.span(name="Groq LLM Initial Call", type="LLMCall") as span:
-            span.set_model("llama-3.3-70b-versatile")
+            span.set_model(MODEL)
             span.set_input({"query": user_query})
             span.set_tokens(input_tokens=150, output_tokens=40)
-            span.set_cost(0.0002)
+            span.set_cost(groq_cost(150, 40))
             span.set_output({"tool_calls": [{"name": "calculator", "arguments": {"expression": "25 * 4"}}]} )
 
         with pf.span(name="Calculator Tool", type="Tool") as span:
@@ -79,10 +88,10 @@ def run_agent(user_query: str):
             span.set_output({"result": res})
 
         with pf.span(name="Groq LLM Final Answer", type="LLMCall") as span:
-            span.set_model("llama-3.3-70b-versatile")
+            span.set_model(MODEL)
             span.set_input({"math_result": "100"})
             span.set_tokens(input_tokens=220, output_tokens=30)
-            span.set_cost(0.0003)
+            span.set_cost(groq_cost(220, 30))
             final_res = f"The result of 25 * 4 is 100."
             span.set_output({"response": final_res})
 
@@ -105,10 +114,10 @@ def run_agent(user_query: str):
     # Span 1: Initial LLM Completion Call
     with pf.span(name="Groq LLM Initial Tool Selection", type="LLMCall") as span:
         span.set_input({"messages": messages})
-        span.set_model("llama-3.3-70b-versatile")
+        span.set_model(MODEL)
         
         response = client.chat.completions.create(
-            model="llama-3.3-70b-versatile",
+            model=MODEL,
             messages=messages,
             tools=tools,
             tool_choice="auto"
@@ -119,8 +128,7 @@ def run_agent(user_query: str):
                 input_tokens=response.usage.prompt_tokens,
                 output_tokens=response.usage.completion_tokens
             )
-            # Approximate Groq Llama 3.3 70B cost (~$0.59 / 1M tokens)
-            span.set_cost((response.usage.total_tokens / 1_000_000) * 0.59)
+            span.set_cost(groq_cost(response.usage.prompt_tokens, response.usage.completion_tokens))
             
         message = response.choices[0].message
         span.set_output({"message": message.content, "tool_calls": [t.function.name for t in (message.tool_calls or [])]})
@@ -147,10 +155,10 @@ def run_agent(user_query: str):
         # Span 3: Final LLM Synthesis
         with pf.span(name="Groq LLM Final Answer Synthesis", type="LLMCall") as span:
             span.set_input({"messages_count": len(messages)})
-            span.set_model("llama-3.3-70b-versatile")
+            span.set_model(MODEL)
             
             response2 = client.chat.completions.create(
-                model="llama-3.3-70b-versatile",
+                model=MODEL,
                 messages=messages,
                 tools=tools
             )
@@ -160,7 +168,7 @@ def run_agent(user_query: str):
                     input_tokens=response2.usage.prompt_tokens,
                     output_tokens=response2.usage.completion_tokens
                 )
-                span.set_cost((response2.usage.total_tokens / 1_000_000) * 0.59)
+                span.set_cost(groq_cost(response2.usage.prompt_tokens, response2.usage.completion_tokens))
                 
             final_answer = response2.choices[0].message.content
             span.set_output({"response": final_answer})
