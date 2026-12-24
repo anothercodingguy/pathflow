@@ -3,9 +3,8 @@
 import React, { useState, Suspense } from 'react';
 import { signIn } from 'next-auth/react';
 import { useSearchParams } from 'next/navigation';
-import { Key, ArrowRight, ShieldCheck, AlertCircle, FlaskConical, ChevronDown, Loader2 } from 'lucide-react';
+import { ArrowRight, ShieldCheck, AlertCircle, FlaskConical, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
-import { Input, Label } from '@/components/ui/Field';
 
 function Divider({ children }: { children: React.ReactNode }) {
   return (
@@ -24,8 +23,6 @@ function LoginContent() {
   const errorParam = searchParams.get('error');
 
   const [isLoading, setIsLoading] = useState(false);
-  const [apiKey, setApiKey] = useState('');
-  const [isApiKeyLoginOpen, setIsApiKeyLoginOpen] = useState(false);
 
   const handleGoogleSignIn = async () => {
     setIsLoading(true);
@@ -40,17 +37,6 @@ function LoginContent() {
   const handleDemoGuestAccess = () => {
     document.cookie = `pathflow_session=pf_demo_guest_session; path=/; max-age=2592000`;
     localStorage.setItem('pathflow_api_key', 'pf_live_secret_key');
-    const targetUrl = callbackUrl.startsWith('/app') ? callbackUrl : `/app${callbackUrl.startsWith('/') ? '' : '/'}${callbackUrl}`;
-    window.location.href = targetUrl;
-  };
-
-  const handleApiKeySubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!apiKey.trim()) return;
-
-    // Set fallback session cookie for API Key developer session
-    document.cookie = `pathflow_session=${apiKey.trim()}; path=/; max-age=2592000`;
-    localStorage.setItem('pathflow_api_key', apiKey.trim());
     const targetUrl = callbackUrl.startsWith('/app') ? callbackUrl : `/app${callbackUrl.startsWith('/') ? '' : '/'}${callbackUrl}`;
     window.location.href = targetUrl;
   };
@@ -115,47 +101,6 @@ function LoginContent() {
             </>
           )}
         </button>
-
-        {/* API key sign-in */}
-        <div className="space-y-3 border-t border-line pt-4">
-          <button
-            type="button"
-            onClick={() => setIsApiKeyLoginOpen(!isApiKeyLoginOpen)}
-            aria-expanded={isApiKeyLoginOpen}
-            aria-controls="api-key-form"
-            className="flex w-full items-center justify-between rounded px-1 py-1 text-xs font-medium text-ink-2 transition-colors hover:text-ink"
-          >
-            <span className="flex items-center gap-1.5">
-              <Key className="size-3.5 text-ink-3" aria-hidden />
-              Sign in with an API key
-            </span>
-            <ChevronDown className={`size-3.5 transition-transform ${isApiKeyLoginOpen ? 'rotate-180' : ''}`} aria-hidden />
-          </button>
-
-          {isApiKeyLoginOpen && (
-            <form id="api-key-form" onSubmit={handleApiKeySubmit} className="space-y-3">
-              <div className="space-y-1">
-                <Label htmlFor="api-key">API key</Label>
-                <Input
-                  id="api-key"
-                  type="password"
-                  autoComplete="off"
-                  spellCheck={false}
-                  placeholder="pf_live_…"
-                  value={apiKey}
-                  onChange={(e) => setApiKey(e.target.value)}
-                  controlSize="lg"
-                  className="font-mono"
-                  required
-                />
-              </div>
-              <Button type="submit" size="lg" className="w-full">
-                Continue with API key
-                <ArrowRight aria-hidden />
-              </Button>
-            </form>
-          )}
-        </div>
 
         <div className="space-y-1 rounded-md border border-line bg-inset p-3 text-center">
           <p className="flex items-center justify-center gap-1.5 text-xs text-ink-2">

@@ -1,6 +1,5 @@
 import { prisma } from '@/lib/prisma';
 import { auth } from '@/auth';
-import { cookies } from 'next/headers';
 
 export interface UserSession {
   id: string;
@@ -16,7 +15,7 @@ export interface UserSession {
 export const AUTH_COOKIE_NAME = 'authjs.session-token';
 
 /**
- * Get current authenticated user from NextAuth Google OAuth session or developer API cookie
+ * Get current authenticated user from the NextAuth Google OAuth session
  */
 export async function getCurrentUser(): Promise<UserSession | null> {
   try {
@@ -43,37 +42,6 @@ export async function getCurrentUser(): Promise<UserSession | null> {
           image: user.image || session.user.image,
         };
       }
-    }
-
-    // 2. Check developer API key session cookie (pathflow_session)
-    try {
-      const cookieStore = await cookies();
-      const devSession = cookieStore.get('pathflow_session')?.value;
-      if (devSession) {
-        const user = await prisma.user.findFirst({
-          where: {
-            OR: [
-              { apiKey: devSession },
-              { email: devSession },
-              { id: devSession }
-            ]
-          }
-        });
-        if (user) {
-          return {
-            id: user.id,
-            email: user.email || 'user@pathflow.dev',
-            name: user.name || 'Developer',
-            apiKey: user.apiKey,
-            plan: user.plan || 'FREE',
-            planStatus: user.planStatus || 'ACTIVE',
-            planExpiresAt: user.planExpiresAt,
-            image: user.image,
-          };
-        }
-      }
-    } catch {
-      // cookies() might not be available in all execution contexts
     }
   } catch (err) {
     console.error('Error fetching current user session:', err);
@@ -115,7 +83,7 @@ export async function validateAuthToken(request: Request): Promise<UserSession |
       }
     }
 
-    // Fallback to active NextAuth / cookie Session
+    // Fallback to the active NextAuth session (dashboard requests)
     const currentUser = await getCurrentUser();
     if (currentUser) {
       return currentUser;

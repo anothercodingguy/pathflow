@@ -58,10 +58,13 @@ export function middleware(request: NextRequest) {
     const sessionToken = request.cookies.get('authjs.session-token')?.value || 
                          request.cookies.get('__Secure-authjs.session-token')?.value ||
                          request.cookies.get('next-auth.session-token')?.value ||
-                         request.cookies.get('__Secure-next-auth.session-token')?.value ||
-                         request.cookies.get('pathflow_session')?.value;
+                         request.cookies.get('__Secure-next-auth.session-token')?.value;
 
-    if (!sessionToken) {
+    // Demo visitors have no account. This cookie only lets the pages load; the API never
+    // reads it, so it cannot identify a user. Same value as in lib/demo.ts.
+    const isDemoVisitor = request.cookies.get('pathflow_session')?.value === 'pf_demo_guest_session';
+
+    if (!sessionToken && !isDemoVisitor) {
       const loginUrl = request.nextUrl.clone();
       loginUrl.pathname = '/login';
       const fullPath = pathname.startsWith('/app') ? pathname : `/app${pathname}`;
