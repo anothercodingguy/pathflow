@@ -1,6 +1,6 @@
 # PathFlow Python Telemetry SDK
 
-`pathflow` is a zero-config, lightweight **AI Agent Telemetry and Profiling SDK** for [PathFlow](https://pathflow.dev).
+`pathflow` is a zero-config, lightweight **AI Agent Telemetry and Profiling SDK** for [PathFlow](https://thepathflow.online).
 
 It automatically captures execution traces, DAG parent/child span trees, duration timing, model details, token counts, cost attribution, and exceptions for AI agents—with zero friction and zero changes to your core agent logic.
 

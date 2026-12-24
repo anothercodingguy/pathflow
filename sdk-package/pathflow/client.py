@@ -14,6 +14,7 @@ from contextvars import ContextVar
 
 from pathflow.spans import Span, get_current_parent_span_id
 from pathflow.sanitizer import sanitize_value
+from pathflow.version import __version__
 
 # Active run span collector stack
 _active_run_spans: ContextVar[List[Span]] = ContextVar("_active_run_spans", default=[])
@@ -190,7 +191,7 @@ class PathFlow:
         headers = {
             "Authorization": f"Bearer {self.api_key}",
             "Content-Type": "application/json",
-            "User-Agent": "pathflow-python/0.1.0"
+            "User-Agent": f"pathflow-python/{__version__}"
         }
         req = urllib.request.Request(url, data=data, headers=headers, method="POST")
         try:

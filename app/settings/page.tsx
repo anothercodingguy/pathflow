@@ -29,12 +29,14 @@ interface BudgetData {
   currentSpendUsd: number;
 }
 
+// Shown to visitors who are not signed in, such as the demo workspace. Not a working key.
+const PLACEHOLDER_API_KEY = 'pf_live_secret_key';
+
 export default function SettingsPage() {
-  const { data: session } = useSession();
+  const { data: session, status: sessionStatus } = useSession();
   const { toast } = useToast();
   const [activeTab, setActiveTab] = useState<'api_keys' | 'sdk' | 'endpoints' | 'workspace' | 'alerts' | 'budget' | 'theme' | 'feedback'>('api_keys');
   const [sdkCommand] = useState('pip install pathflow');
-  const [apiKey, setApiKey] = useState('pf_live_secret_key');
   const rawAppUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://thepathflow.online/app';
   const appBase = rawAppUrl.endsWith('/app') ? rawAppUrl : `${rawAppUrl}/app`;
   const defaultEndpoint = `${appBase}/api/v1`;
@@ -79,7 +81,10 @@ export default function SettingsPage() {
 
   const userEmail = session?.user?.email || 'admin@pathflow.dev';
   const userName = session?.user?.name || 'Developer';
-  const displayApiKey = (session?.user as any)?.apiKey || apiKey;
+  // The session only ever holds the signed-in user's own key (see the session callback in auth.ts)
+  const ownApiKey: string | undefined = (session?.user as any)?.apiKey;
+  const isKeyLoading = sessionStatus === 'loading';
+  const displayApiKey = ownApiKey || (isKeyLoading ? 'Loading…' : PLACEHOLDER_API_KEY);
 
   const [copiedKey, setCopiedKey] = useState(false);
   const [copiedSdk, setCopiedSdk] = useState(false);
@@ -89,11 +94,9 @@ export default function SettingsPage() {
   useEffect(() => {
     const savedCurrency = localStorage.getItem('pathflow_currency') as CurrencyMode;
     const savedTheme = localStorage.getItem('pathflow_theme') as 'dark' | 'light';
-    const savedKey = localStorage.getItem('pathflow_api_key');
 
     if (savedCurrency === 'INR' || savedCurrency === 'USD') setCurrency(savedCurrency);
     if (savedTheme === 'light' || savedTheme === 'dark') setTheme(savedTheme);
-    if (savedKey) setApiKey(savedKey);
 
     loadWebhooks();
     loadBudget();
@@ -469,15 +472,15 @@ run_agent()`;
               <div className="space-y-2">
                 <p className="text-2xs text-ink-3 uppercase font-bold block">Live Production Ingestion Key</p>
                 <div className="flex items-center gap-2 bg-canvas border border-line rounded p-2">
-                  <span className="min-w-0 flex-1 break-all font-mono text-ink">{apiKey}</span>
-                  <button type="button" onClick={() => copyText(apiKey, 'key')} className={buttonClass('secondary', 'sm', 'shrink-0')}>
+                  <span className="min-w-0 flex-1 break-all font-mono text-ink">{displayApiKey}</span>
+                  <button type="button" onClick={() => copyText(displayApiKey, 'key')} disabled={isKeyLoading} className={buttonClass('secondary', 'sm', 'shrink-0')}>
                     {copiedKey ? <Check className="h-3 w-3 text-ok" /> : <Copy className="h-3 w-3" />}
                     {copiedKey ? 'Copied Key' : 'Copy Key'}
                   </button>
                 </div>
               </div>
 
-              {apiKey === 'pf_live_secret_key' && (
+              {!ownApiKey && !isKeyLoading && (
                 <p role="note" className="rounded-md border border-warn/30 bg-warn/[0.06] px-3 py-2 font-sans text-xs leading-relaxed text-ink-2">
                   This is a placeholder, not a working key. Sign in with an account to use your own key here.
                 </p>
@@ -486,7 +489,7 @@ run_agent()`;
               <div className="border-t border-line pt-3 text-ink-2 text-2xs leading-relaxed">
                 Environment Variable export:
                 <pre className="mt-1 overflow-x-auto whitespace-pre-wrap break-all rounded border border-line bg-canvas p-2.5 font-mono text-ink-2">
-                  export PATHFLOW_API_KEY=&quot;{apiKey}&quot;
+                  export PATHFLOW_API_KEY=&quot;{displayApiKey}&quot;
                 </pre>
               </div>
             </div>

@@ -44,8 +44,8 @@ Go to [https://console.cloud.google.com/](https://console.cloud.google.com/) and
    - `http://localhost:3000`
    - `https://thepathflow.online`
 6. **Authorized redirect URIs** (Exact Auth.js Callback Routes):
-   - **Development**: `http://localhost:3000/app/api/auth/callback/google`
-   - **Production**: `https://thepathflow.online/app/api/auth/callback/google`
+   - **Development**: `http://localhost:3000/api/auth/callback/google`
+   - **Production**: `https://thepathflow.online/api/auth/callback/google`
 7. Click **Create**.
 
 ---
