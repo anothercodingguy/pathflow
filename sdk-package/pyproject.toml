@@ -4,11 +4,11 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pathflow"
-version = "0.1.0"
+version = "0.1.1"
 description = "Lightweight, zero-config AI Agent Execution Profiler and Telemetry SDK for PathFlow"
 readme = "README.md"
 authors = [
-    { name = "PathFlow Team", email = "support@pathflow.dev" }
+    { name = "PathFlow Team" }
 ]
 license = { text = "MIT" }
 requires-python = ">=3.9"
@@ -28,7 +28,7 @@ keywords = ["ai", "agents", "observability", "telemetry", "opentelemetry", "trac
 dependencies = []
 
 [project.urls]
-Homepage = "https://pathflow.dev"
+Homepage = "https://thepathflow.online"
 Repository = "https://github.com/anothercodingguy/pathflow"
 
 [tool.setuptools.packages.find]

@@ -2,4 +2,4 @@
 PathFlow SDK Version definition.
 """
 
-__version__ = "0.1.0"
+__version__ = "0.1.1"

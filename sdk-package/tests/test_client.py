@@ -17,6 +17,11 @@ class TestPathFlowClient(unittest.TestCase):
             self.assertEqual(pf.default_project, "test-project")
             self.assertEqual(pf.default_env, "test-env")
 
+    def test_default_endpoint(self):
+        with patch.dict(os.environ, {}, clear=True):
+            pf = PathFlow(api_key="pf_live_test_key")
+        self.assertEqual(pf.endpoint, "https://thepathflow.online/app/api/v1")
+
     def test_trace_decorator_success(self):
         pf = PathFlow(api_key="pf_live_test_key")
         
