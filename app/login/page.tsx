@@ -36,7 +36,6 @@ function LoginContent() {
 
   const handleDemoGuestAccess = () => {
     document.cookie = `pathflow_session=pf_demo_guest_session; path=/; max-age=2592000`;
-    localStorage.setItem('pathflow_api_key', 'pf_live_secret_key');
     const targetUrl = callbackUrl.startsWith('/app') ? callbackUrl : `/app${callbackUrl.startsWith('/') ? '' : '/'}${callbackUrl}`;
     window.location.href = targetUrl;
   };
