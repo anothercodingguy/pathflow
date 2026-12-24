@@ -42,6 +42,7 @@ In your Vercel Dashboard for the **PathFlow** project:
 | :--- | :--- | :--- |
 | `RAZORPAY_KEY_ID` | `rzp_test_xxxx` (or `rzp_live_xxxx`) | Production, Preview, Development |
 | `RAZORPAY_KEY_SECRET` | `your_key_secret` | Production, Preview, Development |
+| `RAZORPAY_WEBHOOK_SECRET` | The secret you set on the webhook in the Razorpay dashboard. Without it, every webhook is refused. | Production, Preview, Development |
 | `NEXT_PUBLIC_RAZORPAY_KEY_ID` | `rzp_test_xxxx` | Production, Preview, Development |
 
 3. Click **Save** and **Redeploy**.

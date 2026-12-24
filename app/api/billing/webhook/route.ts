@@ -2,22 +2,29 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import crypto from "crypto";
 
-const webhookSecret = process.env.RAZORPAY_WEBHOOK_SECRET || "rzp_webhook_secret_demo";
+const webhookSecret = process.env.RAZORPAY_WEBHOOK_SECRET;
+
+/** Razorpay signs the raw body with HMAC-SHA256 and sends the result as hex. */
+function isValidSignature(rawBody: string, signature: string | null, secret: string): boolean {
+  if (!signature) return false;
+  const expected = crypto.createHmac("sha256", secret).update(rawBody).digest();
+  const received = Buffer.from(signature, "hex");
+  // timingSafeEqual throws on different lengths, so check the length first
+  return received.length === expected.length && crypto.timingSafeEqual(received, expected);
+}
 
 export async function POST(request: Request) {
   try {
+    // Without a private secret nothing can be verified, so refuse everything.
+    // "demo" covers the old default value, which is public in this repository.
+    if (!webhookSecret || webhookSecret.includes("demo")) {
+      console.error("[Razorpay Webhook] RAZORPAY_WEBHOOK_SECRET is not configured; request refused.");
+      return NextResponse.json({ success: false, error: "Webhook is not configured" }, { status: 503 });
+    }
+
     const rawBody = await request.text();
-    const signature = request.headers.get("x-razorpay-signature");
-
-    if (signature && webhookSecret && !webhookSecret.includes("demo")) {
-      const expectedSignature = crypto
-        .createHmac("sha256", webhookSecret)
-        .update(rawBody)
-        .digest("hex");
-
-      if (expectedSignature !== signature) {
-        return NextResponse.json({ success: false, error: "Invalid signature" }, { status: 400 });
-      }
+    if (!isValidSignature(rawBody, request.headers.get("x-razorpay-signature"), webhookSecret)) {
+      return NextResponse.json({ success: false, error: "Invalid signature" }, { status: 400 });
     }
 
     const payload = JSON.parse(rawBody);
