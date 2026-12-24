@@ -161,7 +161,7 @@ export async function POST(request: Request) {
           }))
         } : undefined
       },
-      include: { user: true, agent: true, spans: true }
+      include: { agent: true, spans: true }
     });
 
     return NextResponse.json({ success: true, run });

@@ -16,23 +16,26 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   ],
   callbacks: {
     async session({ session, user }) {
-      if (session.user && user) {
-        session.user.id = user.id;
-        
-        try {
-          // Fetch or create PathFlow API Key for Google OAuth user
-          const dbUser = await prisma.user.findUnique({
-            where: { id: user.id },
-            select: { apiKey: true }
-          });
-          if (dbUser) {
-            (session.user as any).apiKey = dbUser.apiKey;
-          }
-        } catch (err) {
-          console.warn("Session callback DB fetch failed:", err);
+      // With database sessions, `session` holds the whole user row and the session token.
+      // Whatever is returned here reaches the browser, so pass on only what the UI needs.
+      const safeSession = {
+        expires: session.expires,
+        user: { id: user.id, name: user.name, email: user.email, image: user.image },
+      };
+
+      try {
+        // Fetch or create PathFlow API Key for Google OAuth user
+        const dbUser = await prisma.user.findUnique({
+          where: { id: user.id },
+          select: { apiKey: true }
+        });
+        if (dbUser) {
+          (safeSession.user as any).apiKey = dbUser.apiKey;
         }
+      } catch (err) {
+        console.warn("Session callback DB fetch failed:", err);
       }
-      return session;
+      return safeSession;
     },
   },
   pages: {
