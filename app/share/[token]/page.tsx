@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { formatRunToPathData } from "@/lib/data";
 import { runDetections } from "@/lib/detections";
+import { withDemoContent } from "@/lib/demoRuns";
 import { ShieldCheck, Clock, Zap, DollarSign, Activity, AlertTriangle, ExternalLink, Bot, CheckCircle2, XCircle } from "lucide-react";
 import Link from "next/link";
 
@@ -13,7 +14,7 @@ interface PublicSharePageProps {
 export default async function PublicSharePage({ params }: PublicSharePageProps) {
   const { token } = await params;
 
-  const run = await prisma.run.findUnique({
+  const storedRun = await prisma.run.findUnique({
     where: { shareToken: token },
     include: {
       agent: true,
@@ -23,9 +24,11 @@ export default async function PublicSharePage({ params }: PublicSharePageProps) 
     },
   });
 
-  if (!run) {
+  if (!storedRun) {
     notFound();
   }
+
+  const run = withDemoContent(storedRun);
 
   const pathData = formatRunToPathData(run);
   const detections = runDetections(pathData);

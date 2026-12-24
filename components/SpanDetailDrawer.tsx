@@ -20,7 +20,7 @@ export default function SpanDetailDrawer({ span, onClose, currency = 'USD' }: Sp
   const [copied, setCopied] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
-  // Extract simulated or real context chunks from input/output
+  // Documents recorded in this span's input
   const contextChunks = useMemo<ContextChunk[]>(() => {
     if (!span) return [];
     const chunks: ContextChunk[] = [];
@@ -44,26 +44,6 @@ export default function SpanDetailDrawer({ span, onClose, currency = 'USD' }: Sp
           }
         }
       } catch {}
-    }
-
-    // Default simulated RAG chunks for demonstration if retrieval/LLM span
-    if (chunks.length === 0 && (span.type === 'retrieval' || span.name.toLowerCase().includes('rag') || span.name.toLowerCase().includes('search'))) {
-      chunks.push(
-        {
-          id: 'chunk-1',
-          title: 'System Context & Domain Constraints',
-          snippet: 'Agent execution guidelines: Verify cold-chain telemetry thresholds (< -18°C) before dispatching supplier purchase orders.',
-          sourceName: 'Operations_SOP.pdf',
-          sourceType: 'PDF',
-        },
-        {
-          id: 'chunk-2',
-          title: 'Dynamic Cost & Velocity Matrix',
-          snippet: 'Q4 pricing: vanilla batch lead time = 7d, SKU demand index = +18%, minimum batch size = 250 units.',
-          sourceName: 'Supplier_Rate_Card.csv',
-          sourceType: 'CSV',
-        }
-      );
     }
 
     return chunks;
@@ -191,7 +171,11 @@ export default function SpanDetailDrawer({ span, onClose, currency = 'USD' }: Sp
       {/* Payload Container */}
       <div className="flex-1 overflow-y-auto p-5 relative space-y-4">
         {activeTab === 'context' ? (
-          <ContextCards chunks={contextChunks} />
+          contextChunks.length > 0 ? (
+            <ContextCards chunks={contextChunks} />
+          ) : (
+            <p className="py-8 text-center text-xs text-ink-3">No retrieved documents recorded for this step.</p>
+          )
         ) : activeTab === 'output' && (span.type === 'tool' || span.type === 'function') ? (
           <ToolResultCard
             toolName={span.name}

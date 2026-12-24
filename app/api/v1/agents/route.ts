@@ -1,48 +1,49 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { validateAuthToken, getCurrentUser, readableRunScope } from '@/lib/auth';
-import { MOCK_AGENTS } from '@/lib/mockData';
+import { validateAuthToken, getCurrentUser } from '@/lib/auth';
+import { getDemoAgents, getDemoRuns } from '@/lib/demoRuns';
+
+function demoAgents(): any[] {
+  const runs = getDemoRuns();
+  return getDemoAgents().map((agent) => ({ ...agent, runs: runs.filter((r) => r.agentId === agent.id) }));
+}
 
 export async function GET(request: Request) {
   try {
     const user = (await validateAuthToken(request)) || (await getCurrentUser());
 
     let agents: any[] = [];
-    try {
-      agents = await prisma.agent.findMany({
-        where: user ? {
-          OR: [
-            { userId: user.id },
-            { id: { in: ['agent-code', 'agent-browser', 'agent-research', 'agent-support'] } }
-          ]
-        } : { runs: { some: { isDemo: true } } },
-        include: {
-          runs: {
-            // An agent can hold both demo and private runs
-            where: readableRunScope(user),
-            orderBy: { createdAt: 'desc' },
-            select: {
-              id: true,
-              title: true,
-              status: true,
-              wallClockMs: true,
-              totalCostUsd: true,
-              totalTokens: true,
-              qualityScore: true,
-              createdAt: true,
+    if (user) {
+      try {
+        agents = await prisma.agent.findMany({
+          where: {
+            userId: user.id,
+            // Leave out agents stored only for sample runs. Those come from lib/demoRuns.ts
+            OR: [{ runs: { none: {} } }, { runs: { some: { isDemo: false } } }],
+          },
+          include: {
+            runs: {
+              where: { userId: user.id, isDemo: false },
+              orderBy: { createdAt: 'desc' },
+              select: {
+                id: true,
+                title: true,
+                status: true,
+                wallClockMs: true,
+                totalCostUsd: true,
+                totalTokens: true,
+                qualityScore: true,
+                createdAt: true,
+              },
             },
           },
-        },
-      });
-    } catch (dbErr) {
-      console.warn('Prisma agents fetch failed, falling back to mock data:', dbErr);
+        });
+      } catch (dbErr) {
+        console.warn('Prisma agents fetch failed, showing only the sample agents:', dbErr);
+      }
     }
 
-    if (agents.length === 0) {
-      return NextResponse.json({ success: true, agents: MOCK_AGENTS });
-    }
-
-    const formattedAgents = agents.map((agent) => {
+    const formattedAgents = [...agents, ...demoAgents()].map((agent) => {
       const allRuns = agent.runs || [];
       const totalRuns = allRuns.length;
 
@@ -85,10 +86,10 @@ export async function GET(request: Request) {
 
     formattedAgents.sort((a, b) => b.runs - a.runs);
 
-    return NextResponse.json({ success: true, agents: formattedAgents.length > 0 ? formattedAgents : MOCK_AGENTS });
+    return NextResponse.json({ success: true, agents: formattedAgents });
   } catch (error: any) {
     console.error('API Error /api/v1/agents:', error);
-    return NextResponse.json({ success: true, agents: MOCK_AGENTS });
+    return NextResponse.json({ success: false, error: 'Internal server error' }, { status: 500 });
   }
 }
 

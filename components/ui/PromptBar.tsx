@@ -14,7 +14,7 @@ interface PromptBarProps {
 export default function PromptBar({
   onSend,
   placeholder = 'Query traces with @run, /filter, or natural language…',
-  models = ['Claude 3.7 Sonnet', 'GPT-4o', 'Gemini 2.5 Flash', 'DeepSeek R1'],
+  models = ['Claude Sonnet 5.6', 'GPT-6.2 Sol'],
   suggestions = [
     'Find highest latency LLM calls',
     'Which tool calls had retries or failures?',

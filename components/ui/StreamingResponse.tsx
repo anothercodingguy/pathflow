@@ -15,7 +15,7 @@ interface StreamingResponseProps {
 
 export default function StreamingResponse({
   content,
-  model = 'gpt-4o',
+  model = 'Unknown model',
   tokensCount,
   durationMs,
   isStreaming = false,

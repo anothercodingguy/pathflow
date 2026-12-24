@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { getCurrentUser, validateAuthToken } from '@/lib/auth';
 import { formatRunToPathData } from '@/lib/data';
 import { runDetections } from '@/lib/detections';
+import { withDemoContent } from '@/lib/demoRuns';
 
 export async function POST(request: Request) {
   try {
@@ -18,7 +19,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: false, error: 'runId is required' }, { status: 400 });
     }
 
-    const run = await prisma.run.findFirst({
+    const storedRun = await prisma.run.findFirst({
       where: {
         id: runId,
         OR: [
@@ -32,9 +33,11 @@ export async function POST(request: Request) {
       }
     });
 
-    if (!run) {
+    if (!storedRun) {
       return NextResponse.json({ success: false, error: 'Run not found' }, { status: 404 });
     }
+
+    const run = withDemoContent(storedRun);
 
     const pathData = formatRunToPathData(run);
     const detections = runDetections(pathData);

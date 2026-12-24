@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { validateAuthToken, getCurrentUser, readableRunScope } from "@/lib/auth";
-import { MOCK_SESSIONS, MOCK_RUNS } from "@/lib/mockData";
+import { validateAuthToken, getCurrentUser } from "@/lib/auth";
+import { getDemoRun, getDemoRuns } from "@/lib/demoRuns";
 
 export async function GET(request: Request) {
   try {
@@ -12,34 +12,37 @@ export async function GET(request: Request) {
 
     if (sessionId) {
       // Get all turns in this session
+      const demoRun = getDemoRun(sessionId);
+      if (demoRun) {
+        return NextResponse.json({ success: true, sessionId, turns: [demoRun] });
+      }
+
       let runs: any[] = [];
-      try {
-        runs = await prisma.run.findMany({
-          // Session names are chosen by users, so two accounts can use the same one
-          where: {
-            AND: [
-              readableRunScope(user),
-              { OR: [{ sessionId }, { id: sessionId }] },
-            ],
-          },
-          include: {
-            agent: true,
-            spans: { orderBy: { createdAt: "asc" } },
-            detections: true,
-            evaluation: true,
-          },
-          orderBy: { createdAt: "asc" },
-        });
-      } catch (dbErr) {
-        console.warn('Prisma session turns fetch failed, falling back:', dbErr);
+      if (user) {
+        try {
+          runs = await prisma.run.findMany({
+            // Session names are chosen by users, so two accounts can use the same one
+            where: {
+              AND: [
+                { userId: user.id, isDemo: false },
+                { OR: [{ sessionId }, { id: sessionId }] },
+              ],
+            },
+            include: {
+              agent: true,
+              spans: { orderBy: { createdAt: "asc" } },
+              detections: true,
+              evaluation: true,
+            },
+            orderBy: { createdAt: "asc" },
+          });
+        } catch (dbErr) {
+          console.warn('Prisma session turns fetch failed:', dbErr);
+        }
       }
 
       if (runs.length === 0) {
-        const matchingRuns = MOCK_RUNS.filter(r => r.sessionId === sessionId || r.id === sessionId);
-        if (matchingRuns.length === 0) {
-          return NextResponse.json({ success: false, error: "Session not found" }, { status: 404 });
-        }
-        return NextResponse.json({ success: true, sessionId, turns: matchingRuns });
+        return NextResponse.json({ success: false, error: "Session not found" }, { status: 404 });
       }
 
       return NextResponse.json({ success: true, sessionId, turns: runs });
@@ -47,20 +50,17 @@ export async function GET(request: Request) {
 
     // Aggregate sessions
     let allRuns: any[] = [];
-    try {
-      allRuns = await prisma.run.findMany({
-        where: user ? {
-          OR: [
-            { userId: user.id },
-            { isDemo: true }
-          ]
-        } : { isDemo: true },
-        include: { agent: true, spans: true },
-        orderBy: { createdAt: "desc" },
-        take: 100,
-      });
-    } catch (dbErr) {
-      console.warn('Prisma sessions list fetch failed, falling back to mock data:', dbErr);
+    if (user) {
+      try {
+        allRuns = await prisma.run.findMany({
+          where: { userId: user.id, isDemo: false },
+          include: { agent: true, spans: true },
+          orderBy: { createdAt: "desc" },
+          take: 100,
+        });
+      } catch (dbErr) {
+        console.warn('Prisma sessions list fetch failed, showing only the sample runs:', dbErr);
+      }
     }
 
     const sessionsMap = new Map<string, {
@@ -76,7 +76,7 @@ export async function GET(request: Request) {
       previewPrompt: string;
     }>();
 
-    for (const run of allRuns) {
+    for (const run of [...allRuns, ...getDemoRuns()]) {
       const sId = run.sessionId || ("session_" + run.id.substring(0, 8));
       if (!sessionsMap.has(sId)) {
         let preview = run.title;
@@ -113,16 +113,12 @@ export async function GET(request: Request) {
 
     return NextResponse.json({
       success: true,
-      count: sessions.length > 0 ? sessions.length : MOCK_SESSIONS.length,
-      sessions: sessions.length > 0 ? sessions : MOCK_SESSIONS,
+      count: sessions.length,
+      sessions,
     });
   } catch (error: any) {
     console.error("API Error /api/v1/sessions:", error);
-    return NextResponse.json({
-      success: true,
-      count: MOCK_SESSIONS.length,
-      sessions: MOCK_SESSIONS,
-    });
+    return NextResponse.json({ success: false, error: "Internal server error" }, { status: 500 });
   }
 }
 

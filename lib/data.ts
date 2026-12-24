@@ -156,9 +156,9 @@ export function formatRunToPathData(run: any): PathData {
  * runs on any failure, which showed sample data as if it were real. Callers
  * must catch the error and render an error state with a Retry button.
  *
- * Note: the API itself (app/api/paths/route.ts) still answers with the sample
- * runs when an account has no runs. Those are flagged `isDemo: true`, and the
- * UI labels them (see lib/demo.ts).
+ * Note: the API itself (app/api/paths/route.ts) lists the sample runs after the
+ * account's own runs. Those are flagged `isDemo: true`, and the UI labels them
+ * (see lib/demo.ts).
  */
 function clientApiBase(): string {
   return typeof window !== 'undefined' && window.location.pathname.startsWith('/app') ? '/app' : '';
@@ -184,7 +184,5 @@ export async function fetchRunByIdFromApi(id: string): Promise<PathData | null> 
   if (!res.ok) throw new Error(`The run API answered with HTTP ${res.status}.`);
 
   const data = await res.json();
-  // If the API fails internally it answers with a sample run; do not present
-  // that as the run that was asked for.
-  return data.path && data.path.id === id ? data.path : null;
+  return data.path ?? null;
 }

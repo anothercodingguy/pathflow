@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { validateAuthToken, getCurrentUser } from '@/lib/auth';
-import { MOCK_ANALYTICS } from '@/lib/mockData';
+import { getDemoRuns } from '@/lib/demoRuns';
 
 export async function GET(request: Request) {
   try {
@@ -15,18 +15,16 @@ export async function GET(request: Request) {
     const since = new Date();
     since.setDate(since.getDate() - days);
 
-    const where: any = {
-      OR: [
-        ...(user ? [{ userId: user.id }] : []),
-        { isDemo: true }
-      ],
-      createdAt: { gte: since }
-    };
-    if (env && env !== 'ALL') where.env = env;
-    if (project && project !== 'ALL') where.project = project;
-
+    // Sample runs stand in only until the account has a run of its own, so they
+    // never add to anyone's real totals.
     let runs: any[] = [];
-    try {
+    let hasOwnRuns = false;
+    if (user) {
+      const own = { userId: user.id, isDemo: false };
+      const where: any = { ...own, createdAt: { gte: since } };
+      if (env && env !== 'ALL') where.env = env;
+      if (project && project !== 'ALL') where.project = project;
+
       runs = await prisma.run.findMany({
         where,
         include: {
@@ -35,15 +33,15 @@ export async function GET(request: Request) {
         },
         orderBy: { createdAt: 'desc' },
       });
-    } catch (dbErr) {
-      console.warn('Prisma analytics fetch failed, falling back to mock data:', dbErr);
+      hasOwnRuns = runs.length > 0 || (await prisma.run.count({ where: own })) > 0;
     }
 
-    if (runs.length === 0) {
-      return NextResponse.json({
-        success: true,
-        analytics: MOCK_ANALYTICS
-      });
+    if (!hasOwnRuns) {
+      runs = getDemoRuns().filter((r) =>
+        r.createdAt >= since &&
+        (!env || env === 'ALL' || r.env === env) &&
+        (!project || project === 'ALL' || r.project === project)
+      );
     }
 
     const totalRuns = runs.length;
@@ -75,7 +73,7 @@ export async function GET(request: Request) {
     const runsWithQuality = runs.filter(r => r.qualityScore !== null && r.qualityScore !== undefined);
     const avgQuality = runsWithQuality.length > 0
       ? Math.round(runsWithQuality.reduce((a, r) => a + (r.qualityScore || 0), 0) / runsWithQuality.length)
-      : 85;
+      : null;
 
     // Model usage
     const modelMap: Record<string, { runs: number; tokens: number; cost: number; latencyTotal: number }> = {};
@@ -210,17 +208,17 @@ export async function GET(request: Request) {
           avgCost: Math.round(avgCost * 10000) / 10000,
           avgQuality,
         },
-        runVolume: runVolume.length > 0 ? runVolume : MOCK_ANALYTICS.runVolume,
-        modelUsage: modelUsage.length > 0 ? modelUsage : MOCK_ANALYTICS.modelUsage,
-        toolUsage: toolUsage.length > 0 ? toolUsage : MOCK_ANALYTICS.toolUsage,
-        agentStats: agentStats.length > 0 ? agentStats : MOCK_ANALYTICS.agentStats,
-        expensiveRuns: expensiveRuns.length > 0 ? expensiveRuns : MOCK_ANALYTICS.expensiveRuns,
-        slowestRuns: slowestRuns.length > 0 ? slowestRuns : MOCK_ANALYTICS.slowestRuns,
+        runVolume,
+        modelUsage,
+        toolUsage,
+        agentStats,
+        expensiveRuns,
+        slowestRuns,
       }
     });
   } catch (error: any) {
     console.error('API Error /api/v1/analytics:', error);
-    return NextResponse.json({ success: true, analytics: MOCK_ANALYTICS });
+    return NextResponse.json({ success: false, error: 'Internal server error' }, { status: 500 });
   }
 }
 

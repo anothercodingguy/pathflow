@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser, validateAuthToken } from '@/lib/auth';
 import { formatRunToPathData } from '@/lib/data';
-import { MOCK_RUNS } from '@/lib/mockData';
+import { getDemoRuns } from '@/lib/demoRuns';
 
 export async function GET(request: Request) {
   try {
@@ -17,29 +17,22 @@ export async function GET(request: Request) {
     const page = parseInt(searchParams.get('page') || '1', 10);
     const limit = Math.min(parseInt(searchParams.get('limit') || '50', 10), 200);
 
-    const andConditions: any[] = [
-      {
-        OR: [
-          ...(currentUser ? [{ userId: currentUser.id }] : []),
-          { isDemo: true }
-        ]
-      }
-    ];
+    const filters: any[] = [];
 
     if (status && status !== 'ALL') {
-      andConditions.push({ status: status.toLowerCase() });
+      filters.push({ status: status.toLowerCase() });
     }
     if (agent) {
-      andConditions.push({ agent: { name: { contains: agent } } });
+      filters.push({ agent: { name: { contains: agent } } });
     }
     if (env && env !== 'ALL') {
-      andConditions.push({ env });
+      filters.push({ env });
     }
     if (project && project !== 'ALL') {
-      andConditions.push({ project });
+      filters.push({ project });
     }
     if (q) {
-      andConditions.push({
+      filters.push({
         OR: [
           { title: { contains: q } },
           { description: { contains: q } },
@@ -49,45 +42,45 @@ export async function GET(request: Request) {
       });
     }
 
-    const where = { AND: andConditions };
-
-    let runs: any[] = [];
-    let total = 0;
-    try {
-      [runs, total] = await Promise.all([
-        prisma.run.findMany({
-          where,
-          orderBy: { createdAt: 'desc' },
-          skip: (page - 1) * limit,
-          take: limit,
-          include: {
-            user: true,
-            agent: true,
-            spans: {
-              orderBy: { createdAt: 'asc' }
+    let ownRuns: any[] = [];
+    let ownTotal = 0;
+    if (currentUser) {
+      const where = { userId: currentUser.id, isDemo: false, AND: filters };
+      try {
+        [ownRuns, ownTotal] = await Promise.all([
+          prisma.run.findMany({
+            where,
+            orderBy: { createdAt: 'desc' },
+            skip: (page - 1) * limit,
+            take: limit,
+            include: {
+              agent: true,
+              spans: {
+                orderBy: { createdAt: 'asc' }
+              }
             }
-          }
-        }),
-        prisma.run.count({ where })
-      ]);
-    } catch (dbErr) {
-      console.warn('Prisma paths query failed, falling back to mock data:', dbErr);
+          }),
+          prisma.run.count({ where })
+        ]);
+      } catch (dbErr) {
+        console.warn('Prisma paths query failed, showing only the sample runs:', dbErr);
+      }
     }
 
-    let formattedPaths = runs.map(formatRunToPathData);
+    // Sample runs follow the account's own runs, with the same filters applied
+    const query = q.toLowerCase();
+    const demoRuns = getDemoRuns().filter((r) =>
+      (!status || status === 'ALL' || r.status === status.toLowerCase()) &&
+      (!agent || r.agent.name.toLowerCase().includes(agent.toLowerCase())) &&
+      (!env || env === 'ALL' || r.env === env) &&
+      (!project || project === 'ALL' || r.project === project) &&
+      (!q || [r.title, r.description, r.modelFamily, r.id].some((text) => text.toLowerCase().includes(query)))
+    );
+    const demoStart = Math.max(0, (page - 1) * limit - ownTotal);
+    const demoOnPage = demoRuns.slice(demoStart, demoStart + limit - ownRuns.length);
 
-    if (formattedPaths.length === 0) {
-      let filtered = [...MOCK_RUNS];
-      if (status && status !== 'ALL') {
-        filtered = filtered.filter(r => r.status.toUpperCase() === status.toUpperCase());
-      }
-      if (q) {
-        const query = q.toLowerCase();
-        filtered = filtered.filter(r => r.title.toLowerCase().includes(query) || r.description.toLowerCase().includes(query));
-      }
-      formattedPaths = filtered;
-      total = filtered.length;
-    }
+    const formattedPaths = [...ownRuns, ...demoOnPage].map(formatRunToPathData);
+    const total = ownTotal + demoRuns.length;
 
     return NextResponse.json({
       success: true,
@@ -99,14 +92,8 @@ export async function GET(request: Request) {
     });
   } catch (error: any) {
     console.error('API Error /api/paths:', error);
-    return NextResponse.json({
-      success: true,
-      count: MOCK_RUNS.length,
-      total: MOCK_RUNS.length,
-      page: 1,
-      totalPages: 1,
-      paths: MOCK_RUNS
-    });
+    const paths = getDemoRuns().map(formatRunToPathData);
+    return NextResponse.json({ success: true, count: paths.length, total: paths.length, page: 1, totalPages: 1, paths });
   }
 }
 
