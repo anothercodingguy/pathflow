@@ -94,3 +94,18 @@ export async function validateAuthToken(request: Request): Promise<UserSession |
 
   return null;
 }
+
+/**
+ * Prisma `where` matching every run canReadRun allows, for looking up a specific run or session
+ * (a signed-in user may still open a demo run by link).
+ */
+export function readableRunScope(user: UserSession | null) {
+  return user ? { OR: [{ userId: user.id }, { isDemo: true }] } : { isDemo: true };
+}
+
+/**
+ * A single run can be read by its owner, and by anyone when it is a demo run.
+ */
+export function canReadRun(run: { userId: string; isDemo: boolean }, user: UserSession | null): boolean {
+  return run.isDemo || (!!user && run.userId === user.id);
+}

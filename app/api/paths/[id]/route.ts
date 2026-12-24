@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { getCurrentUser, validateAuthToken } from '@/lib/auth';
+import { getCurrentUser, validateAuthToken, canReadRun } from '@/lib/auth';
 import { formatRunToPathData } from '@/lib/data';
 import { MOCK_RUNS } from '@/lib/mockData';
 
@@ -17,7 +17,6 @@ export async function GET(
       run = await prisma.run.findUnique({
         where: { id },
         include: {
-          user: true,
           agent: true,
           spans: {
             orderBy: { createdAt: 'asc' }
@@ -28,17 +27,18 @@ export async function GET(
       console.warn(`Prisma run ${id} fetch failed, falling back to mock data:`, dbErr);
     }
 
-    if (run) {
+    if (run && canReadRun(run, currentUser)) {
       const formattedPath = formatRunToPathData(run);
       return NextResponse.json({ success: true, path: formattedPath });
     }
 
-    // Fallback to static mock runs
-    const mockRun = MOCK_RUNS.find(r => r.id === id) || MOCK_RUNS[0];
+    // Built-in sample runs
+    const mockRun = MOCK_RUNS.find(r => r.id === id);
     if (mockRun) {
       return NextResponse.json({ success: true, path: mockRun });
     }
 
+    // Someone else's run is reported as missing rather than forbidden, so ids can't be probed
     return NextResponse.json({ success: false, error: 'Run not found' }, { status: 404 });
   } catch (error: any) {
     console.error('API Error /api/paths/[id]:', error);

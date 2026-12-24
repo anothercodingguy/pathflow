@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { getCurrentUser, validateAuthToken } from '@/lib/auth';
+import { getCurrentUser, validateAuthToken, canReadRun } from '@/lib/auth';
 
 export async function GET(
   request: Request,
@@ -13,19 +13,14 @@ export async function GET(
     const run = await prisma.run.findUnique({
       where: { id },
       include: {
-        user: true,
         agent: true,
         spans: true
       }
     });
 
-    if (!run) {
+    // Someone else's run is reported as missing rather than forbidden, so ids can't be probed
+    if (!run || !canReadRun(run, currentUser)) {
       return NextResponse.json({ success: false, error: 'Run not found' }, { status: 404 });
-    }
-
-    const isOwner = currentUser && run.userId === currentUser.id;
-    if (!isOwner && !run.isDemo) {
-      return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
     }
 
     const traceId = 'pf_trace_' + id.replace(/[^a-zA-Z0-9]/g, '');

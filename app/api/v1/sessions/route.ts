@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { validateAuthToken, getCurrentUser } from "@/lib/auth";
+import { validateAuthToken, getCurrentUser, readableRunScope } from "@/lib/auth";
 import { MOCK_SESSIONS, MOCK_RUNS } from "@/lib/mockData";
 
 export async function GET(request: Request) {
@@ -15,10 +15,11 @@ export async function GET(request: Request) {
       let runs: any[] = [];
       try {
         runs = await prisma.run.findMany({
+          // Session names are chosen by users, so two accounts can use the same one
           where: {
-            OR: [
-              { sessionId },
-              { id: sessionId },
+            AND: [
+              readableRunScope(user),
+              { OR: [{ sessionId }, { id: sessionId }] },
             ],
           },
           include: {
@@ -35,8 +36,10 @@ export async function GET(request: Request) {
 
       if (runs.length === 0) {
         const matchingRuns = MOCK_RUNS.filter(r => r.sessionId === sessionId || r.id === sessionId);
-        const fallbackTurns = matchingRuns.length > 0 ? matchingRuns : MOCK_RUNS.slice(0, 3);
-        return NextResponse.json({ success: true, sessionId, turns: fallbackTurns });
+        if (matchingRuns.length === 0) {
+          return NextResponse.json({ success: false, error: "Session not found" }, { status: 404 });
+        }
+        return NextResponse.json({ success: true, sessionId, turns: matchingRuns });
       }
 
       return NextResponse.json({ success: true, sessionId, turns: runs });

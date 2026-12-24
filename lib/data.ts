@@ -184,7 +184,7 @@ export async function fetchRunByIdFromApi(id: string): Promise<PathData | null> 
   if (!res.ok) throw new Error(`The run API answered with HTTP ${res.status}.`);
 
   const data = await res.json();
-  // The API falls back to a different sample run for unknown ids; do not
-  // present another run as the one that was asked for.
+  // If the API fails internally it answers with a sample run; do not present
+  // that as the run that was asked for.
   return data.path && data.path.id === id ? data.path : null;
 }

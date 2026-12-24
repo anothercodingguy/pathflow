@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { validateAuthToken, getCurrentUser } from '@/lib/auth';
+import { validateAuthToken, getCurrentUser, readableRunScope } from '@/lib/auth';
 import { MOCK_AGENTS } from '@/lib/mockData';
 
 export async function GET(request: Request) {
@@ -15,9 +15,11 @@ export async function GET(request: Request) {
             { userId: user.id },
             { id: { in: ['agent-code', 'agent-browser', 'agent-research', 'agent-support'] } }
           ]
-        } : undefined,
+        } : { runs: { some: { isDemo: true } } },
         include: {
           runs: {
+            // An agent can hold both demo and private runs
+            where: readableRunScope(user),
             orderBy: { createdAt: 'desc' },
             select: {
               id: true,

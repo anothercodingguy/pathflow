@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { validateAuthToken, getCurrentUser } from '@/lib/auth';
+import { validateAuthToken, getCurrentUser, readableRunScope } from '@/lib/auth';
 import { formatRunToPathData } from '@/lib/data';
 import { runDetections } from '@/lib/detections';
 import { MOCK_DETECTIONS, MOCK_RUNS } from '@/lib/mockData';
@@ -19,7 +19,7 @@ export async function GET(request: Request) {
       let pathData = MOCK_RUNS.find(r => r.id === runId);
       try {
         const run = await prisma.run.findFirst({
-          where: { id: runId },
+          where: { id: runId, ...readableRunScope(user) },
           include: { agent: true, spans: { orderBy: { createdAt: 'asc' } } }
         });
         if (run) {

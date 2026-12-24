@@ -15,15 +15,15 @@ type Turn = any;
 /**
  * Load the runs ("turns") of one session.
  *
- * The API answers with unrelated sample runs when it finds nothing for the
- * id, so we keep only the turns that really belong to this session and show
- * an empty state otherwise. The sessions list builds ids of the form
+ * The API answers 404 when the viewer has no run for the id, which shows as an
+ * empty state here. The sessions list builds ids of the form
  * "session_<run id prefix>" for runs without a sessionId; for those we retry
  * with the run id itself.
  */
 async function fetchTurns(sessionId: string): Promise<Turn[]> {
   const get = async (id: string): Promise<Turn[]> => {
     const res = await fetch(`${apiBase()}/api/v1/sessions?sessionId=${encodeURIComponent(id)}`, { cache: 'no-store' });
+    if (res.status === 404) return [];
     if (!res.ok) throw new Error(`The server answered with HTTP ${res.status}.`);
     const data = await res.json();
     return Array.isArray(data.turns) ? data.turns : [];

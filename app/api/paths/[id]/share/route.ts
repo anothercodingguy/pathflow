@@ -18,12 +18,9 @@ export async function POST(
       where: { id },
     });
 
-    if (!run) {
+    // Someone else's run is reported as missing rather than forbidden, so ids can't be probed
+    if (!run || (run.userId !== currentUser.id && !run.isDemo)) {
       return NextResponse.json({ success: false, error: "Run not found" }, { status: 404 });
-    }
-
-    if (run.userId !== currentUser.id && !run.isDemo) {
-      return NextResponse.json({ success: false, error: "Forbidden" }, { status: 403 });
     }
 
     let shareToken = run.shareToken;
@@ -64,12 +61,9 @@ export async function DELETE(
       where: { id },
     });
 
-    if (!run) {
+    // Someone else's run is reported as missing rather than forbidden, so ids can't be probed
+    if (!run || (run.userId !== currentUser.id && !run.isDemo)) {
       return NextResponse.json({ success: false, error: "Run not found" }, { status: 404 });
-    }
-
-    if (run.userId !== currentUser.id && !run.isDemo) {
-      return NextResponse.json({ success: false, error: "Forbidden" }, { status: 403 });
     }
 
     await prisma.run.update({

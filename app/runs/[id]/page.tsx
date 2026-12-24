@@ -2,6 +2,7 @@ import React from 'react';
 import TraceHeroInspector from '@/components/TraceHeroInspector';
 import { prisma } from '@/lib/prisma';
 import { formatRunToPathData } from '@/lib/data';
+import { getCurrentUser, canReadRun } from '@/lib/auth';
 import { notFound } from 'next/navigation';
 
 interface RunInspectorPageProps {
@@ -14,7 +15,6 @@ export default async function RunInspectorPage({ params }: RunInspectorPageProps
   const run = await prisma.run.findUnique({
     where: { id },
     include: {
-      user: true,
       agent: true,
       spans: {
         orderBy: { createdAt: 'asc' }
@@ -22,7 +22,8 @@ export default async function RunInspectorPage({ params }: RunInspectorPageProps
     }
   });
 
-  if (!run) {
+  // Someone else's run is reported as missing rather than forbidden, so ids can't be probed
+  if (!run || !canReadRun(run, await getCurrentUser())) {
     notFound();
   }
 
